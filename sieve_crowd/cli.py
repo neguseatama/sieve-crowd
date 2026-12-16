@@ -1,4 +1,5 @@
-"""Command line: inspect / keygen / run.  Cell values never appear in messages or logs."""
+"""Command line: inspect / keygen / run / plan / audit / scan / verify.  Cell
+values never appear in messages or logs."""
 from __future__ import annotations
 
 import argparse
@@ -21,6 +22,9 @@ from .tableio import FORMATS, IN_FORMATS, detect_format, write_any
 from .tabular import ENCODINGS, read_input
 
 EXIT_OK, EXIT_IO, EXIT_CONFIG, EXIT_REFUSED = 0, 1, 2, 3
+# verify's verdict codes (v0.10.0): 1 is the not_satisfied verdict, so on
+# verify every error class (I/O included) shares EXIT_CONFIG.
+EXIT_NOT_SATISFIED = 1
 
 
 def _atomic_write(path: str, data: bytes, private: bool = False) -> None:
@@ -188,6 +192,27 @@ def _parser() -> argparse.ArgumentParser:
     sc.add_argument("--lang", choices=["en", "ja"], default="en")
     sc.add_argument("-o", "--output", help="the HTML file (default: INPUT with the last "
                                            "extension replaced by .scan.html; '-' is stdout)")
+
+    vf = sub.add_parser("verify", help="check an anonymized table on its own, before sending "
+                                       "and after receiving: does it satisfy k and l, and did an "
+                                       "identifier column survive (status words and integers only)")
+    vf.add_argument("input")
+    vf.add_argument("-c", "--config", required=True)
+    vf.add_argument("--k", type=int, help="override the configured k")
+    vf.add_argument("--l", type=int, help="override the configured l")
+    vf.add_argument("--findings-json", metavar="FILE",
+                    help="write the verdict and the observation (aggregates and column names "
+                         "only, never a cell value) as JSON")
+    vf.add_argument("--delimiter", help="CSV only")
+    vf.add_argument("--in-format", choices=IN_FORMATS,
+                    help="force the input format (default: from the file extension)")
+    vf.add_argument("--encoding", choices=ENCODINGS,
+                    help="CSV only: the input character code (default: auto)")
+    vf.add_argument("--sheet", metavar="NAME|INDEX",
+                    help="xlsx only: the sheet to read (default: the first visible sheet)")
+    vf.add_argument("--lang", choices=["en", "ja"], default="en")
+    vf.add_argument("--max-rows", type=int, default=200_000)
+    vf.add_argument("--quiet", action="store_true")
     return p
 
 
@@ -364,13 +389,18 @@ def _load_config(a: argparse.Namespace):
     key = parse_key(open(key_file, encoding="utf-8").read()) if key_file else None
     # audit's parser carries no k/l/max-suppression overrides: the config file
     # is the single source there.  getattr keeps that optional (None overrides
-    # are ignored by parse_config); run/plan are unaffected.
+    # are ignored by parse_config); run/plan are unaffected.  verify (v0.10.0)
+    # carries no --max-evals either - it never searches, so when the flag is
+    # absent the configuration's own value stands.
+    max_evals = getattr(a, "max_evals", None)
     return parse_config(raw, k=getattr(a, "k", None), l=getattr(a, "l", None),
                         max_suppression=getattr(a, "max_suppression", None),
                         missing_value_policy=getattr(a, "missing_value_policy", None),
                         shuffle=not getattr(a, "keep_order", False),
                         shuffle_seed=getattr(a, "shuffle_seed", 0), lang=a.lang,
-                        max_rows=a.max_rows, max_evals=a.max_evals, key=key)
+                        max_rows=a.max_rows,
+                        max_evals=raw.get("max_evals", 200_000) if max_evals is None else max_evals,
+                        key=key)
 
 
 def _hint_packs(a: argparse.Namespace):
@@ -592,6 +622,61 @@ def _cmd_audit(a: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _cmd_verify(a: argparse.Namespace) -> int:
+    """Check an anonymized table on its own (v0.10.0).
+
+    Observation only, like audit: the report goes to stderr, stdout stays
+    empty, and the only file written is the optional --findings-json.
+    Exit codes: 0 satisfied - 1 not_satisfied - 2 usage, configuration,
+    invalid input, unreadable input (1 is the verdict here, so the error
+    classes that the other subcommands split across 1 and 2 share 2).
+    """
+    try:
+        in_fmt = _resolve_format(a.input, a.in_format, dash_default="csv")
+        delim = _delimiter(a.delimiter, {in_fmt})
+        _pre_refuse(a, in_fmt)
+    except InputRefused as exc:
+        print(f"error: {exc}", file=sys.stderr); return EXIT_CONFIG
+    except InputError as exc:
+        print(f"error: {exc}", file=sys.stderr); return EXIT_CONFIG
+    try:
+        cfg = _load_config(a)
+    except ConfigError as exc:
+        print(f"error: {exc}", file=sys.stderr); return EXIT_CONFIG
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        print("error: the configuration is not valid JSON", file=sys.stderr); return EXIT_CONFIG
+    except OSError as exc:
+        print(f"error: cannot read the configuration or key ({exc.strerror})", file=sys.stderr); return EXIT_CONFIG
+    try:
+        data = _read(a.input)
+    except OSError as exc:
+        print(f"error: cannot read the input ({exc.strerror})", file=sys.stderr); return EXIT_CONFIG
+    try:
+        header, rows = _read_table(a, data, in_fmt, delim)
+    except InputRefused as exc:
+        print(f"error: {exc}", file=sys.stderr); return EXIT_CONFIG
+    except InputError as exc:
+        print(f"error: {exc}", file=sys.stderr); return EXIT_CONFIG
+    # v0.10.0: verify is imported here only - run/plan/inspect/audit/scan
+    # never pull it in.
+    from .verify import report_text, verify_table
+    try:
+        findings, reasons = verify_table(header, rows, cfg)
+    except ConfigError as exc:
+        print(f"error: {exc}", file=sys.stderr); return EXIT_CONFIG
+    if not a.quiet:
+        print(report_text(findings, reasons, cfg.lang, max_rows=a.max_rows),
+              file=sys.stderr)
+    if a.findings_json:
+        try:
+            _atomic_write(a.findings_json,
+                          (json.dumps(findings, ensure_ascii=False, indent=2,
+                                      sort_keys=True) + "\n").encode("utf-8"))
+        except OSError as exc:
+            print(f"error: cannot write ({exc.strerror})", file=sys.stderr); return EXIT_CONFIG
+    return EXIT_OK if findings["status"] == "satisfied" else EXIT_NOT_SATISFIED
+
+
 def _cmd_scan(a: argparse.Namespace) -> int:
     """One static HTML page: how the table looks right now (v0.8.0).
 
@@ -740,4 +825,5 @@ def _cmd_scan(a: argparse.Namespace) -> int:
 def main(argv: Optional[Sequence[str]] = None) -> int:
     a = _parser().parse_args(argv)
     return {"inspect": _cmd_inspect, "keygen": _cmd_keygen, "run": _cmd_run,
-            "plan": _cmd_plan, "audit": _cmd_audit, "scan": _cmd_scan}[a.cmd](a)
+            "plan": _cmd_plan, "audit": _cmd_audit, "scan": _cmd_scan,
+            "verify": _cmd_verify}[a.cmd](a)
