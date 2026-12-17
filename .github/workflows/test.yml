@@ -1,5 +1,7 @@
 name: test
+
 on: [push, pull_request]
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -8,8 +10,71 @@ jobs:
         python-version: ["3.10", "3.11", "3.12"]
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+      - name: extra public text patterns (repository secret)
+        shell: bash
+        env:
+          EXTRA_PATTERNS: ${{ secrets.PUBLIC_TEXT_EXTRA_PATTERNS }}
+        run: |
+          if [ -n "$EXTRA_PATTERNS" ]; then
+            printf '%s\n' "$EXTRA_PATTERNS" > "$RUNNER_TEMP/extra-patterns.txt"
+            echo "PUBLIC_TEXT_EXTRA_PATTERNS=$RUNNER_TEMP/extra-patterns.txt" >> "$GITHUB_ENV"
+          fi
       - name: Run tests (standard library only, no dependencies)
         run: python -m unittest discover -s tests -v
+      - name: public text check
+        run: python tools/check_public_text.py
+      - name: PR commit message check
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          BASE="${{ github.event.pull_request.base.sha }}"
+          HEAD="${{ github.event.pull_request.head.sha }}"
+          git log --format=%B "${BASE}..${HEAD}" > commit_messages.txt
+          python tools/check_public_text.py --text commit_messages.txt
+
+  packaging:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: extra public text patterns (repository secret)
+        shell: bash
+        env:
+          EXTRA_PATTERNS: ${{ secrets.PUBLIC_TEXT_EXTRA_PATTERNS }}
+        run: |
+          if [ -n "$EXTRA_PATTERNS" ]; then
+            printf '%s\n' "$EXTRA_PATTERNS" > "$RUNNER_TEMP/extra-patterns.txt"
+            echo "PUBLIC_TEXT_EXTRA_PATTERNS=$RUNNER_TEMP/extra-patterns.txt" >> "$GITHUB_ENV"
+          fi
+      - name: public text check
+        run: python tools/check_public_text.py
+      - name: Build sdist and wheel
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install build
+          python -m build
+      - name: Smoke-test the wheel in a fresh install (the verify flow)
+        run: |
+          python -m pip install --no-index --target wheeltest --no-deps dist/*.whl
+          PYTHONPATH=wheeltest python tools/check_wheel.py wheeltest
+      - name: verify METADATA (no runtime deps)
+        run: |
+          VERSION=$(python -c 'import re; print(re.search(r"(?m)^version = \"([^\"]+)\"", open("pyproject.toml").read()).group(1))')
+          VERSION="$VERSION" python - <<'PY'
+          import os
+          import zipfile
+          version = os.environ["VERSION"]
+          with zipfile.ZipFile(f"dist/sieve_crowd-{version}-py3-none-any.whl") as zf:
+              meta = zf.read(f"sieve_crowd-{version}.dist-info/METADATA").decode("utf-8")
+          assert "Name: sieve-crowd" in meta
+          assert f"Version: {version}" in meta
+          assert "Requires-Dist:" not in meta
+          print("metadata ok")
+          PY

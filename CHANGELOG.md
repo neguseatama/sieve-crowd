@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0] - 2026-12-16
+
+- **Added:** the `verify` subcommand checks an anonymized table on its own, before sending it and after receiving it: equivalence classes on the QI tuple, k, the diversity of each sensitive column and leftover identifier columns, answered in the new status words `satisfied` / `not_satisfied` (exit 0 / 1; usage, configuration, invalid-input and unreadable-input errors exit 2).
+- **Added:** `verify --findings-json` writes the verdict and the observation as JSON with the keys `status`, `records`, `k`, `l`, `classes`, `smallest_class`, `unique_rows`, `rows_below_k`, `classes_below_k`, `sensitive`, `identifier_columns_present` and `version` — aggregates and column names only, never a cell value.
+- **Changed:** the README no longer calls Excel out of scope (`.xlsx` workbooks and CP932 CSVs read since 0.9.0; `.xlsx` output stays out of scope) and puts `pip install sieve-crowd` first.
+- **Changed:** the license section of the README carries the copyright notice.
+
 ## [0.9.0] - 2026-11-06
 
 CP932 CSVs and Excel `.xlsx` workbooks read natively, through a new input

@@ -1,16 +1,16 @@
-# Sieve Crowd v0.9.0
+# Sieve Crowd v0.10.0
 
 English | [日本語](README.ja.md)
 
 **Table data anonymization and privacy protection engine**
 
-**New in v0.9.0:** CSVs saved from Excel (CP932 / Windows-31J) and Excel
-`.xlsx` workbooks can be read directly — every subcommand
-(`scan` / `plan` / `inspect` / `audit` / `run`) takes them like any UTF-8
-CSV: `sieve-crowd run 名簿.xlsx -c config.json -o output.csv`.
-The character code is detected automatically (UTF-8, UTF-8 with BOM,
-CP932; or force it with `--encoding`), and for workbooks the sheet is
-chosen automatically (the first visible one) or with `--sheet`.
+**New in v0.10.0:** `sieve-crowd verify` checks an anonymized table on its
+own — before sending it and after receiving it. Point it at the table and
+at the same configuration the table was produced with; it answers with the
+status word `satisfied` or `not_satisfied` (exit code 0 or 1) and counts:
+equivalence classes, k, the diversity of each sensitive column, and whether
+a direct identifier or dropped column survived. Nothing is searched, no
+cell value is ever shown: `sieve-crowd verify output.csv -c config.json`.
 
 [![PyPI Version](https://img.shields.io/pypi/v/sieve-crowd.svg)](https://pypi.org/project/sieve-crowd/)
 [![Python Version](https://img.shields.io/pypi/pyversions/sieve-crowd.svg)](https://pypi.org/project/sieve-crowd/)
@@ -71,6 +71,8 @@ Sieve is a family of engines that share three design principles — deterministi
   `sieve-crowd plan` reports, before any search, the exact search-space size (lattice nodes), the suppression budget, the level-0 risk profile and warnings (unreachable k/l, tight limits, many isolated records) — plus the derived keep-vs-qi relations (does a kept column nearly determine a quasi-identifier, in either direction) — so tuning happens before the run, not after.
 - **Audit the table as it is**
   `sieve-crowd audit` observes the current table in integers only — equivalence classes and size buckets, which QI column carries the grouping, and, with `--subject`, the people behind the rows: a class can reach k on rows and still hold fewer than k distinct people, and audit counts those rows instead of judging them.
+- **Verify a table before and after**
+  `sieve-crowd verify` checks an anonymized table on its own, before sending it and after receiving it: the rows, the equivalence classes on the QI tuple, the diversity of each sensitive column and any leftover identifier columns — in integers and the two status words `satisfied` / `not_satisfied` (exit codes 0 / 1; usage, configuration and unreadable-input errors exit 2). Nothing is searched, nothing is compared with the original table, no cell value is ever shown; the same table yields byte-identical output on every run.
 - **Diagnostics in the receipt**
   When records are suppressed, the receipt explains why — crowd sizes, "smaller than k" vs "short of diversity", and a per-column hint of which quasi-identifier one more generalization step would rescue. In aggregates only; never a cell value.
 - **Custom bins for numeric columns**
@@ -80,7 +82,7 @@ Sieve is a family of engines that share three design principles — deterministi
 - **Receipt for the record**
   A machine-readable receipt records what was done (rules applied, suppression count, measurements). The receipt contains no personal information.
 - **Supported formats**
-  CSV, JSON and XML (UTF-8). Since the tool does not depend on external libraries, Excel remains out of scope for now.
+  CSV, JSON and XML for reading and writing, and Excel `.xlsx` workbooks (and CP932 CSVs saved from Excel) for reading — all through the standard library only; `.xlsx` output stays out of scope.
 
 ---
 
@@ -95,6 +97,12 @@ Sieve is a family of engines that share three design principles — deterministi
 ---
 
 ## 📦 Install
+
+```bash
+pip install sieve-crowd
+```
+
+Or straight from the repository:
 
 ```bash
 pip install git+https://github.com/neguseatama/sieve-crowd.git
@@ -154,6 +162,16 @@ Kobayashi Haruto,2003-01-03,23,1000042,F,flu    20-24,16000**,M,none
 Yamamoto Aoi,1971-10-04,55,1510061,M,flu        55-59,15100**,M,asthma
 ```
 
+### 5. Verify the output (optional)
+
+Before sending the output — and again after receiving it — check it with the same configuration it was produced with:
+
+```bash
+sieve-crowd verify people_safe.csv -c config.json
+```
+
+`satisfied` (exit code 0) says: every crowd reaches k, every sensitive column reaches l, and no identifier column is left. `not_satisfied` (exit code 1) names the item that failed — `k`, `l` or `identifier_columns_present`.
+
 ---
 
 ## 🔍 Audit the table as it is (v0.7.0)
@@ -174,6 +192,24 @@ The subject column must be a configured column whose role is not `qi`/`sensitive
 
 ---
 
+## ✅ Verify an anonymized table (v0.10.0)
+
+`sieve-crowd verify TABLE -c CONFIG` answers the question the receiver of an anonymized table asks — and the sender double-checks before handing it over: **does this table satisfy k and l on its own, and did a direct identifier or dropped column survive?** It reads the table through the same input layer as every other subcommand (`--delimiter --in-format --encoding --sheet --max-rows`), so a `run` output in csv/json/xml and an `.xlsx` workbook all work. It generalizes nothing, searches nothing, compares nothing with the original table — and it shows no cell value, ever.
+
+```bash
+sieve-crowd verify output.csv -c config.json                      # the verdict
+sieve-crowd verify output.csv -c config.json --k 6                # a stricter k
+sieve-crowd verify output.csv -c config.json --findings-json f.json
+```
+
+- **The configuration** — pass the same configuration the table was produced with: the `qi` and `sensitive` columns must be in the table (otherwise the usual configuration error exits 2), while `id`, `drop` and `keep` columns may be gone — exactly what `run` does to them. `k` and `l` come from the configuration; `--k` / `--l` override them.
+- **The verdict** — the closed status words `satisfied` (k and l hold and no identifier column is present; exit 0) and `not_satisfied` (otherwise; exit 1); usage, configuration, invalid-input and unreadable-input errors exit 2. The reason line names the failed items from the closed set `k`, `l`, `identifier_columns_present`; the numbers carry the details.
+- **The observation** — records, equivalence classes on the QI tuple (raw values, the engine's own NFC + strip comparison), the smallest class, the rows that are alone, the rows and the classes below k, and per sensitive column the smallest distinct-value count of a class and the classes below l. An empty cell counts as one distinct value — the same counting `run`'s own re-measurement uses. The columns left in the table whose configured role is `id` or `drop` are named in `identifier_columns_present` (column names, sorted).
+- **The findings JSON** — `--findings-json FILE` writes the verdict and the observation with the fixed key set `status`, `records`, `k`, `l`, `classes`, `smallest_class`, `unique_rows`, `rows_below_k`, `classes_below_k`, `sensitive` (per column: `column`, `min_distinct`, `classes_below_l`), `identifier_columns_present`, `version` — keys in ascending order, 2-space indent, aggregates and column names only, never a cell value.
+- **Determinism** — the same table gives byte-identical output on every run, in both languages (`--lang en|ja`; the report goes to stderr, stdout stays empty; `--quiet` skips the report).
+
+---
+
 ## 📄 Scan: the whole picture on one page (v0.8.0)
 
 `sieve-crowd scan INPUT` answers "what does this table look like right now" in a **single static HTML page** — a reading document, not a dashboard. Without a configuration it assigns *provisional* roles from the hint-pack candidates (the first candidate per column in the candidate order; columns without a candidate stay `unassigned (provisionally keep)`, and a suggested `id` shows as provisional with its output exclusion made explicit); with `-c CONFIG` it uses the declared roles as they are, and the page becomes plan + audit in one reading. Nothing executes and nothing is searched: the page carries a CSP of `default-src 'none'` with inline styles only, light/dark, print and phone-width friendly, neutral colors that carry no information. No cell value ever appears — column names, counts, shares, rule ids, file names and the input SHA-256 only — and the same input produces byte-identical bytes (no timestamps, no environment values). The two no-config readings of `examples/people.csv` ship with the repository — `docs/samples/people.scan.en.html` and `docs/samples/people.scan.ja.html`, the exact bytes the command writes.
@@ -187,7 +223,7 @@ sieve-crowd scan people.csv --subject id                     # the people behind
 
 The page reads top to bottom: a summary in plain sentences; the column list (role, evidence, candidate rule ids, and the finding counts per kind — `hidden_chars`, `japanese_era`, `leak`, `mixed_form`, `role_mismatch`, in a fixed order: code, then column name in codepoint order, then the source order); the group sizes as integer-floored bars with their numbers; the per-QI-column observations (`audit`'s); the derived keep-vs-qi pairs (`--no-derived` skips them); the repeated subjects (`--subject`, or a note naming columns that could serve); a **configuration draft** (`?` for undecided columns, the suggestion's generalizer for the rest) with ready-to-edit `plan`/`run` command lines; and an "about this report" section that states the rules above. Every section opens with one or two lines on how to read it, and the wording stays on the observation side — no "safe", "unsafe", "pass" or "fail" anywhere; shares are floored per-mille rendered with one decimal (integer math only).
 
-With no quasi-identifier candidate at all, the group/observation/derived sections are left out and a guidance paragraph takes their place — scan still exits 0. `--k` sets k for the provisional roles (default 5; with `-c` it overrides the configured k like on plan), `--max-rows` keeps audit's meaning (the observation reads every row and notes when the table is larger), `--no-hidden-chars` skips the invisible-character counts (which attach to keep/qi/sensitive columns only — a provisional `id` column is never counted). The output goes to `INPUT.scan.html` — `people.tar.csv` → `people.tar.scan.html` — written atomically and unconditionally (there is no `--force`), or `-o PATH` / `-o -` for stdout. The report refuses to overwrite its own input or the config file, and stdin without `-o` is refused, both with exit 2 and nothing written. Exit codes: 0 ok · 1 I/O · 2 usage/config/input. Hostile column names cannot inject markup (they are escaped, and invisible/control characters display as `<U+XXXX>`); names longer than 120 code points shorten for display, the draft keeps the full names.
+With no quasi-identifier candidate at all, the group/observation/derived sections are left out and a guidance paragraph takes their place — scan still exits 0. `--k` sets k for the provisional roles (default 5; with `-c` it overrides the configured k like on plan), `--max-rows` keeps audit's meaning (the observation reads every row and notes when the table is larger), `--no-hidden-chars` skips the invisible-character counts (which attach to keep/qi/sensitive columns only — a provisional `id` column is never counted). The output goes to `INPUT.scan.html` — `people.tar.csv` → `people.tar.scan.html` — written atomically and unconditionally (there is no `--force`), or `-o PATH` / `-o -` for stdout. The report refuses to overwrite its own input or the config file, and stdin without `-o` is refused, both with exit 2 and nothing written. Exit codes: 0 ok · 1 I/O · 2 usage/config/input. Hostile column names cannot inject markup (they are escaped, and invisible/control characters display as a `U+` escape with the code point in hexadecimal); names longer than 120 code points shorten for display, the draft keeps the full names.
 
 ---
 
@@ -268,7 +304,7 @@ All test suites run with no external dependencies (standard library only).
 
 1. **Model assumption** — Sieve Crowd protects against an attacker who knows the attributes you declared as `qi` (quasi-identifiers). It is not a universal shield against re-identification through auxiliary information you did not anticipate.
 2. **Not a substitute for legal or privacy review** — It does not guarantee legal or regulatory compliance under privacy laws or guidelines; it is a tool that supports such review technically.
-3. **Excel is not supported** — Since the tool depends on no external library, the binary `.xlsx` format remains out of scope for now (use CSV / JSON / XML).
+3. **No `.xlsx` output** — Reading Excel workbooks and CP932 CSVs works through the standard library; writing an `.xlsx` file stays out of scope (write CSV / JSON / XML).
 4. **Row shuffling** — To minimize re-identification risk, the output row order is deterministically shuffled.
 5. **Column-name matching still depends on the Unicode database** — The *value* matching folds through a fixed, sha256-pinned table, so it does not depend on the runtime Unicode data. Column **names** are still matched with NFKC, which remains the one place where the Python Unicode database version can influence the result.
 
@@ -280,10 +316,11 @@ One line per release. The feature sections above always describe the current ver
 
 | Version | Highlights |
 | :--- | :--- |
+| 0.10.0 | The `verify` subcommand: an anonymized table can be checked on its own, before sending and after receiving — equivalence classes on the QI tuple, k, the diversity of each sensitive column and leftover `id`/`drop` columns, in integers and the closed status words `satisfied` / `not_satisfied` (exit 0 / 1; usage, configuration, invalid-input and unreadable-input errors exit 2), with an optional `--findings-json` of a fixed key set (keys in ascending order, 2-space indent). The column rule is relaxed for a table that `run` wrote: only the `qi` and `sensitive` columns must be present. An empty sensitive cell counts as one distinct value — the same counting `run`'s re-measurement uses. The README fixes the stale "Excel out of scope" notes and puts `pip install sieve-crowd` first. |
 | 0.9.0 | CP932 CSVs and Excel `.xlsx` workbooks read natively. The character code is detected automatically and deterministically (UTF-8 BOM → strict UTF-8 → strict CP932; anything else refuses with `unsupported_encoding` — no replacement characters, no silent mojibake), `--encoding` pins it, and a non-UTF-8 adoption prints one stderr notice that never reaches any output or pin. `.xlsx` reads through a stdlib-only safe reader in the Sieve Lens style (closed refusal codes, file/entry/part/total/element limits, DOCTYPE/ENTITY refusal, Strict-namespace refusal by URI, streamed sheets): shared/inline/rich strings without furigana, raw number text, cached formula values, ISO-converted dates (1900/1904), first-visible-sheet default with `--sheet` by name or index, hidden rows/columns read as data. All subcommands take both formats; UTF-8 results are byte-identical to v0.8.2. |
 | 0.8.2 | jp-basic 1.7.0: two name-only column rules join — `jp-sex` (sex/gender columns suggest `qi` with a hierarchy-free `category`) and `jp-diagnosis` (diagnosis/disease columns suggest `sensitive`); name-only evidence never fires `role_mismatch`. On `examples/people.csv` the `sex`/`diagnosis` columns stop being `unassigned (provisionally keep)` — the scan's first screen now reads like the actual table. The two no-config readings ship as `docs/samples/`. |
 | 0.8.1 | `scan` fixes: the about section now opens with the three cautions — this is an observation, not a judgment of safety (the numbers are the values under the roles as they are placed now); the one-row-per-person assumption (the same person on several rows — observe the repetition with `--subject`); and k-anonymity's limits (it does not prevent matching against other information or guessing an attribute from the values inside a group). The summary's role breakdown counts each column once: without `-c` the tentative keeps are one `unassigned (provisionally keep)` bucket; with `-c` only the declared roles are counted. Three wording fixes (a row that belongs to a group of one; placed provisionally; the provisional assignment). |
-| 0.8.0 | The `scan` subcommand: one static HTML page — "how the table looks right now" — assembled from what `inspect`/`plan`/`audit` already measure (hint-pack candidates as provisional roles, or the `-c` roles as they are; `audit`'s group sizes and per-QI observations; `derived`'s keep-vs-qi pairs; the invisible-character counts; a configuration draft with `?` for undecided columns and `plan`/`run` command examples). No new measurement, no cell values, no judgment words, byte-identical per input (no timestamps, no environment values), CSP `default-src 'none'` with inline styles only, neutral colors, integer-only shares (floored per-mille, one-decimal percent). Output `INPUT.scan.html` (atomic, unconditional overwrite, no `--force`); stdin without `-o`, or an output equal to the input/config, exits 2. Findings order fixed (code → column name codepoint → source order); invisible/control characters display as `<U+XXXX>`; column names display at 120 code points (the draft keeps full names); hostile names cannot inject markup. |
+| 0.8.0 | The `scan` subcommand: one static HTML page — "how the table looks right now" — assembled from what `inspect`/`plan`/`audit` already measure (hint-pack candidates as provisional roles, or the `-c` roles as they are; `audit`'s group sizes and per-QI observations; `derived`'s keep-vs-qi pairs; the invisible-character counts; a configuration draft with `?` for undecided columns and `plan`/`run` command examples). No new measurement, no cell values, no judgment words, byte-identical per input (no timestamps, no environment values), CSP `default-src 'none'` with inline styles only, neutral colors, integer-only shares (floored per-mille, one-decimal percent). Output `INPUT.scan.html` (atomic, unconditional overwrite, no `--force`); stdin without `-o`, or an output equal to the input/config, exits 2. Findings order fixed (code → column name codepoint → source order); invisible/control characters display as a `U+` escape with the code point in hexadecimal; column names display at 120 code points (the draft keeps full names); hostile names cannot inject markup. |
 | 0.7.5 | jp-basic 1.6.0: the standard phone/email/card column names join — `jp-phone`/`jp-phone-hyphen` widen from 8 to 13 (`携帯番号`, `電話番号1`, `電話番号2`, `phone_number`, `tel_number`), `jp-email` from 6 to 8 (`email_address`, `Eメール`), `jp-card`/`jp-card-hyphen` from 5 to 7 (`card_no`, `クレジットカード番号`). The hyphen siblings keep their base rules' names, and no added name collides with another rule. Hyphenated card numbers are luhn-checked now (the v0.7.4 known limitation 6 resolved — the luhn evaluation alone strips the dashes after the fold and evaluates runs of ASCII digits and dashes; on a named dashed-only card column `jp-card`'s evidence upgrades from name to name+value).  |
 | 0.7.4 | jp-basic 1.5.0: `jp-phone-hyphen` (`#{2,4}-#{2,4}-#{3,4}`) and `jp-card-hyphen` (`#{4}-#{4}-#{4}-#{4}`) join — each shares its sibling's (`jp-phone`/`jp-card`) column names, `role: id` suggestion and leak flag. The card's luhn check carries over, but the value check never folds dashes away, so hyphenated values count as `cannot_check` (known limitation 6 — resolved in v0.7.5). The `jp-zip`/`jp-zip-hyphen` column names widen from 6 to 13 (`郵便番号`, `〒番号`, `郵便番号1`, `郵便番号2`, `zip_code`, `postal_code`, `post_code` added). A hyphen-form phone/card column declared keep/qi/sensitive now prints two leak lines plus one role_mismatch.  |
 | 0.7.3 | jp-basic 1.4.0: `jp-email`/`jp-phone`/`jp-mynumber`/`jp-card` now suggest `role: id` (their `when`/`check`/`leak` unchanged; the added column names — `mail_address`/`メールアドレス`, `電話番号`/`携帯電話`, `my_number`/`mynumber`/`マイナンバー`/`個人番号`, `card`/`card_number`/`credit_card`/`カード番号`/`クレジットカード`), and `jp-zip-hyphen` recognises the dash form `#{3}-#{4}` (suggest prefix 4 — the same partial levels as `#{7}`, remaining digits 6·5·4·3, the dash never masked). A suggestion now needs a name or a value signal (unrelated columns never carry one), and `role_mismatch` also fires for `id` suggestions: keep/qi/sensitive with name+value evidence — a column whose name does not match is the leak scan's job.  |
@@ -307,6 +344,8 @@ One line per release. The feature sections above always describe the current ver
 ## 📄 License
 
 MIT License. See [LICENSE](LICENSE) for details.
+
+Copyright (c) 2026 Kai IWASAKI
 
 ---
 

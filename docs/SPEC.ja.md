@@ -106,8 +106,9 @@ Sieve Crowdは、人に関する表（CSV・JSON・XML）を、部外者がす�
 | `keygen -o F` | ランダムな鍵を書く（ファイルモード600）。`--force` なしに既存のファイルを置き換えない |
 | `run FILE -c CONFIG (-o OUT \| --dry-run)` | 匿名化。オプション：`--key-file --k --l --max-suppression --missing-value-policy --keep-order --shuffle-seed --lang --delimiter --in-format --out-format --max-rows --max-evals --report-json --quiet --force` |
 | `plan FILE -c CONFIG` | 実行前の事前プロファイル。探索の前に：オプション `--k --l --max-suppression --missing-value-policy --max-rows --max-evals --key-file --lang --delimiter --in-format --report-json --quiet --hint-pack --no-builtin-hints --no-derived --no-hidden-chars --findings-json` |
-| `audit FILE -c CONFIG` | 表を今のまま観測 — 一般化も判定も書き込みもしない（§13）：オプション `--subject --lang --delimiter --in-format --max-rows --max-evals --findings-json --quiet` |
-| `scan INPUT [-c CONFIG] [-o OUT\|-]` | 表の今の状態を 1 枚の静的 HTML に（§15）：オプション `--hint-pack --no-builtin-hints --no-hidden-chars --subject --k --max-rows --no-derived --lang` |
+| `audit FILE -c CONFIG` | 表を今のまま観測 — 一般化も判定も書き込みもしない（13 節）：オプション `--subject --lang --delimiter --in-format --max-rows --max-evals --findings-json --quiet` |
+| `verify TABLE -c CONFIG` | 匿名化した表を渡す前・受け取った後に、それ単独で確かめる（17 節）：オプション `--k --l --findings-json --lang --delimiter --in-format --encoding --sheet --max-rows --quiet` |
+| `scan INPUT [-c CONFIG] [-o OUT\|-]` | 表の今の状態を 1 枚の静的 HTML に（15 節）：オプション `--hint-pack --no-builtin-hints --no-hidden-chars --subject --k --max-rows --no-derived --lang` |
 
 plan はそれ自身がレシートです（`status = "plan"`）。報告するのは**正確な値だけ**です。格子の大きさと最大の高さは設定だけから決まり
 （各QIは `levels + 1` 個の節を生む）、除外の上限は `min(n − 1, ⌊max_suppression × n⌋)`、列ごとの観察と段階0の群れの統計
@@ -116,8 +117,8 @@ plan はそれ自身がレシートです（`status = "plan"`）。報告する�
 `l_unreachable`、`budget_zero`（除外が許されないのに段階0で既に小さすぎる群れがある）、`missing_over_budget`（`suppress` 方針で、
 準識別子が空のレコードが予算を超える）、`lattice_large`（改善フェーズの上限を超えるため
 第2段階が省略される）、`evals_tight`（格子が `max_evals` を超える）、`many_singletons`（段階0で一独りが 50% 以上 — 発見的手法）。
-現在の方針の下で準識別子が空のレコード数も報告します。v0.6.0 からは keep 列 × 準識別子の導出分析（§12）も実行します（`--no-derived` で省略）。
-v0.7.1 からは不可視文字の観測（§14）も実行します（`--no-hidden-chars` で省略）。
+現在の方針の下で準識別子が空のレコード数も報告します。v0.6.0 からは keep 列 × 準識別子の導出分析（12 節）も実行します（`--no-derived` で省略）。
+v0.7.1 からは不可視文字の観測（14 節）も実行します（`--no-hidden-chars` で省略）。
 plan は探索を実行せず、表を書かず、終了コード 0 で終わります。
 
 出力先が入力ファイルになることはなく、既存の出力ファイルには `--force` が必要で、書き込みは原子的に行われます。終了コード：
@@ -192,7 +193,7 @@ JSON／XML に対して指定すると拒否されます。
   `0-19` 形と `[0,20)` 形のどちらを選ぶかだけに関わります。
 * plan モードは run と設定の検証を共有し、表を1回読みます。格子探索は決して実行しません。
 * audit モードは run と設定の検証を共有し、エンジンの `_norm` を使います。CLI では関数レベルで import するため、
-  `run`/`plan`/`inspect` はこのモジュールを読み込みません（§13）。
+  `run`/`plan`/`inspect` はこのモジュールを読み込みません（13 節）。
 * CSV・JSON・XML（UTF-8、ヘッダ行、1つの表）。引用符付きのフィールドや区切り文字の変更は、Pythonの `csv` で対応します。
   JSONとXMLのアダプタは同じ文字列の表に正規化するので、エンジンは形式を知りません。
 * 速度の目安：10万行×QI4列で、一般的なノートPCで約6秒。
@@ -208,9 +209,9 @@ JSON／XML に対して指定すると拒否されます。
 
 パックはルールのリストです。ルールの `when` は `column_names`（NFKC＋小文字化・旧 `hint()` の照合に NFKC を足したもの・旧 `hint()` 自体は不変）と/または `value_shape` で列を照合します。`value_shape` 言語は閉じた集合: `#` 数字・`@` 英字・`\X` 字面・量化子は `{m}`/`{m,n}` のみ（選択・入れ子なし・暴走なし）。ルールは `check`（`set`/`range`/`luhn`/`my_number`/`email_shape`・3 値: 一致/不一致/無法検査・Luhn とマイナンバーの検査数字は公式の仕様に従う）、`leak`、`suggest`（役割＋一般化器設定・その列だけ `_suggest`/`_candidates` に書き込まれる・v0.7.3 からは列名か値の合図があるときだけ）を持ちます。証拠の強さの優先度は name+value → value → name → stat。
 
-**値の照合は共有の文字表で折りたたむ（v0.7.1）。** `value_shape`・check・漏洩検査の値の入力は、照合の前に `sieve_crowd/chartable_v1.json`（§14）で折りたたみます: `value_shape` と漏洩検査は `dashes=True`（形の照合 — 長音と他の折りたたみダッシュが `-` になり、`090ー1234ー5678` はハイフン付き 1 トークンになって既存のハイフン除去照合が働く）、値の check は `dashes=False`（v0.7.5 から luhn の評価だけは例外的に、その後でもう一度 `dashes=True` の折りたたみを通し、半角の数字と `-` だけからなる値に限ってダッシュを外して照合します — ほかの check は不変・ダッシュなしの値は同じ経路を通るので不変）。折りたたみは固定マッピングなので、純 ASCII の照合は 0.7.1以前とバイト同一で、全角の数字・記号・長音ダッシュ・不可視文字が照合に届くようになります（v0.5.2 の「全角を扱えない」限界の解消）。ダッシュ入りの全角郵便番号は `#{7}` の形には一致しません（ハイフンが残るため。ダッシュの除去は形の言語にない — ハイフンを除いて照合するのは漏洩検査だけで、`jp-zip` は leak ルールではない）。v0.7.3 からダッシュ形は専用のルール `jp-zip-hyphen`（`#{3}-#{4}`。`prefix` length 4 を提案 — `#{7}` と同じ 4 段の部分レベルで残り桁数 6・5・4・3 も同じ、ダッシュは決して隠れない。長さ 5 だとダッシュだけが隠れる冗長な段が加わる）になりました。全角の `１２３－４５６７` は折りたたみを経てこの形に届きます。列名の照合は NFKC のまま（不変・v0.5.0 の決定による、Unicode データベースに依存する最後の箇所）。
+**値の照合は共有の文字表で折りたたむ（v0.7.1）。** `value_shape`・check・漏洩検査の値の入力は、照合の前に `sieve_crowd/chartable_v1.json`（14 節）で折りたたみます: `value_shape` と漏洩検査は `dashes=True`（形の照合 — 長音と他の折りたたみダッシュが `-` になり、`090ー1234ー5678` はハイフン付き 1 トークンになって既存のハイフン除去照合が働く）、値の check は `dashes=False`（v0.7.5 から luhn の評価だけは例外的に、その後でもう一度 `dashes=True` の折りたたみを通し、半角の数字と `-` だけからなる値に限ってダッシュを外して照合します — ほかの check は不変・ダッシュなしの値は同じ経路を通るので不変）。折りたたみは固定マッピングなので、純 ASCII の照合は 0.7.1以前とバイト同一で、全角の数字・記号・長音ダッシュ・不可視文字が照合に届くようになります（v0.5.2 の「全角を扱えない」限界の解消）。ダッシュ入りの全角郵便番号は `#{7}` の形には一致しません（ハイフンが残るため。ダッシュの除去は形の言語にない — ハイフンを除いて照合するのは漏洩検査だけで、`jp-zip` は leak ルールではない）。v0.7.3 からダッシュ形は専用のルール `jp-zip-hyphen`（`#{3}-#{4}`。`prefix` length 4 を提案 — `#{7}` と同じ 4 段の部分レベルで残り桁数 6・5・4・3 も同じ、ダッシュは決して隠れない。長さ 5 だとダッシュだけが隠れる冗長な段が加わる）になりました。全角の `１２３－４５６７` は折りたたみを経てこの形に届きます。列名の照合は NFKC のまま（不変・v0.5.0 の決定による、Unicode データベースに依存する最後の箇所）。
 
-**漏洩検査（v0.5.1）。** `leak: true` のルールは、検査対象の列をトークン単位で走査します。セルを空白と句読点で区切る（`-` `+` `@` `.` `_` `%` は区切らない）ので、文章の途中に混ざった番号も見つかります。ハイフン付きトークンはハイフンを除いた形でも照合します（`03-1234-5678` → `0312345678`）。空白で区切られた断片は決して結合しません（`03 1234 5678` は検出されない・文書化した制約）。v0.7.1 からはセルをトークン化の前に折りたたむ（dashes=True）ため、全角の数字やハイフン（`０９０－１２３４－５６７８`）や長音区切り（`090ー1234ー5678`）もトークンになり検出されます — 以前の「全角はトークンにならない」制約は折りたたみで解消されました（§14）。4096 文字を超えるセルは検査せず `skipped` として数えます。`plan` では宣言された役割が `keep`・`sensitive`・`qi` の列だけを検査し（id/drop は決して検査しません）、`inspect` は役割がないので全列を記録します。件数は `columns.<列>.leaks[]` に `{pack, rule, count, checked, skipped}` で入ります（`checked` は実際に走査した空でないセル数・件数または skipped が正のとき要素が出ます）。`plan` では列に `declared_role` が付き、件数 1 以上で stderr の警告行と `warnings` の `code: "leak"` 要素（列名・宣言役割・パック・ルール・件数・checked）が出ます。`inspect` は代わりに候補と同じ書式の 1 行を出します。数字は「可能性」であって証明ではなく、警告は終了コードを変えません。
+**漏洩検査（v0.5.1）。** `leak: true` のルールは、検査対象の列をトークン単位で走査します。セルを空白と句読点で区切る（`-` `+` `@` `.` `_` `%` は区切らない）ので、文章の途中に混ざった番号も見つかります。ハイフン付きトークンはハイフンを除いた形でも照合します（`03-1234-5678` → `0312345678`）。空白で区切られた断片は決して結合しません（`03 1234 5678` は検出されない・文書化した制約）。v0.7.1 からはセルをトークン化の前に折りたたむ（dashes=True）ため、全角の数字やハイフン（`０９０－１２３４－５６７８`）や長音区切り（`090ー1234ー5678`）もトークンになり検出されます — 以前の「全角はトークンにならない」制約は折りたたみで解消されました（14 節）。4096 文字を超えるセルは検査せず `skipped` として数えます。`plan` では宣言された役割が `keep`・`sensitive`・`qi` の列だけを検査し（id/drop は決して検査しません）、`inspect` は役割がないので全列を記録します。件数は `columns.<列>.leaks[]` に `{pack, rule, count, checked, skipped}` で入ります（`checked` は実際に走査した空でないセル数・件数または skipped が正のとき要素が出ます）。`plan` では列に `declared_role` が付き、件数 1 以上で stderr の警告行と `warnings` の `code: "leak"` 要素（列名・宣言役割・パック・ルール・件数・checked）が出ます。`inspect` は代わりに候補と同じ書式の 1 行を出します。数字は「可能性」であって証明ではなく、警告は終了コードを変えません。
 
 **keep 列 × 準識別子の導出関係（v0.6.0、plan のみ）。** パックとは独立に、`plan` は keep 列 X と準識別子 Q の全ての組（X ≠ Q・表の列順）をクロスし、両方が空でない行（値の比較はエンジンの `_norm`: NFC＋前後の空白除去）の 1 回のクロス集計から双方向を評価します。`reveals_qi` ＝ keep 列が生の準識別子の値をほぼ決める（X はそのまま出るので Q を一般化しても隠せない）。`implied_by_qi` ＝ 準識別子の値が keep 列の値をほぼ決める。方向ごとに、s ＝ 比較レコード数、m ＝ ソースの異なる値の数、v ＝ ソースの値では 1 つの値に定まらないレコード数（s − 各グループの最大 target 計数の和）として、s < 50 なら `unchecked`、どちらかの列が一定か s − m = 0（ソースが一意・単なる一意性で関係ではない）なら `trivial`、s ≥ 50 かつ s − m > 0 かつ 100·v ≤ s かつ 10·v ≤ s − m なら `flagged`、それ以外は `clear`。閾値（50・1%・10%）と `PAIR_LIMIT = 400` はコード内定数で、上限を超えた組は `skipped_pairs` に数えて打ち切ります。flagged は stderr の `  - derived: …` 行（ヒントパックの所見の直後・自分の見出しなし・`--quiet` で抑制）と `warnings` 要素 `{code: "derived", column, declared_role, qi_column, relation, support, violations}` になり、findings のトップレベルには `derived_summary = {pairs, skipped_pairs, unchecked, trivial, flagged, clear}` が加わり、不変条件 `unchecked + trivial + flagged + clear = 2 × (pairs − skipped_pairs)` が常に成り立ちます。分析はパックの有無に関係なく動き（パックなしの状態では findings JSON は `packs: []` / `pack_info: []` ＋ 導出結果）、`--no-derived` で導出の痕跡が全て消えます。列名と件数のみで、セルの値は一切出ません。
 
@@ -254,9 +255,9 @@ JSON／XML に対して指定すると拒否されます。
 
 **文言と数値。** 観測であって判定ではありません: 「安全」「危険」「合格」「不合格」はどこにもなく、ポジティブファースト。割合は千分率の切り捨て（`1000 * count // n`、`n = 0` は 0）を小数 1 桁で表示（整数演算のみ — 浮動小数点は計算されない）。棒の幅は整数パーセントの切り捨て。所見は固定順: code の昇順 → 列名（コードポイント順）→ 既定の順。要点の役割の内訳は各列を一度だけ数えます（`-c` なしは仮の keep を `未割当（仮に keep）` の 1 区分にまとめ、`-c` ありは宣言された役割のみを数える — 二重計上はない）。
 
-**HTML 衛生。** 1 ファイル、UTF-8（BOM なし）、`\n` 改行、`<html lang>` は `--lang` に従属。`<script>`、`on*=` 属性、`src=`/`href=`/`url(`/`@import`/`<link>` は一切なし。CSP meta は `default-src 'none'; style-src 'unsafe-inline'`。インライン CSS のみ、`prefers-color-scheme` によるライト/ダーク、印刷・スマホ幅対応、中性色（色は情報を運ばない — 棒には必ず数値が併記される）。ユーザー由来の文字列（列名・ベース名・パック id と版・ルール id・下書き JSON）は HTML エスケープ — `= ( ) @` を含むので、悪意ある名前は禁じられたトークンを作れない — され、不可視・制御文字は `<U+XXXX>` で表示（文字表の invisible 分類＋ C0（タブと改行を除く）＋ C1＋ DEL）。列名の表示は最大 120 コードポイント（表示のみ — 下書きは全文を保つのでコピーペーストに耐える）。日時・乱数・環境依存の値（パス・ホスト名・ロケール）はなく、ファイル名はベース名のみ。同じ入力はバイト同一。セルの値は一切現れない — ほかの報告と同じ番兵規則がページ全体に適用されます。
+**HTML 衛生。** 1 ファイル、UTF-8（BOM なし）、`\n` 改行、`<html lang>` は `--lang` に従属。`<script>`、`on*=` 属性、`src=`/`href=`/`url(`/`@import`/`<link>` は一切なし。CSP meta は `default-src 'none'; style-src 'unsafe-inline'`。インライン CSS のみ、`prefers-color-scheme` によるライト/ダーク、印刷・スマホ幅対応、中性色（色は情報を運ばない — 棒には必ず数値が併記される）。ユーザー由来の文字列（列名・ベース名・パック id と版・ルール id・下書き JSON）は HTML エスケープ — `= ( ) @` を含むので、悪意ある名前は禁じられたトークンを作れない — され、不可視・制御文字は `U+` に 16 進のコードポイントを続けた形で表示（文字表の invisible 分類＋ C0（タブと改行を除く）＋ C1＋ DEL）。列名の表示は最大 120 コードポイント（表示のみ — 下書きは全文を保つのでコピーペーストに耐える）。日時・乱数・環境依存の値（パス・ホスト名・ロケール）はなく、ファイル名はベース名のみ。同じ入力はバイト同一。セルの値は一切現れない — ほかの報告と同じ番兵規則がページ全体に適用されます。
 
-**入出力と終了コード。** 出力の既定は `INPUT` の最後の拡張子を `.scan.html` に置き換えたもの（`people.tar.csv` → `people.tar.scan.html`）で、アトミックかつ無条件に上書き — `--force` は存在しない。`-o PATH` は任意のパス、`-o -` は標準出力。出力先が解決後に入力ファイルまたは `-c` のファイルと同じになるとき、および入力が標準入力で `-o` がないときは拒否（終了コード 2、何も書かない）。オプションは plan/audit と同じ意味に従います: `--k` は仮の役割用の k（既定 5。`-c` ありでは plan と同じ規則で設定の k に優先）、`--max-rows`（既定 200,000）は audit と同じ意味 — 観測はすべての行を読み、表が大きいときはページがその旨を記録 — `--no-hidden-chars` は不可視文字の観測を省く（件数は keep/qi/sensitive の列にのみ付き、仮の `id` 列には付かない）、`--hint-pack`/`--no-builtin-hints` は §12 どおり。`--delimiter`/`--in-format` は存在しません（標準入力は CSV、それ以外は拡張子で判定）。終了コード: 0 成功（所見ゼロの表も含む）· 1 I/O · 2 使い方/設定/入力。stderr の完了報告は 1 行（出力先と件数の要約、英日）。ブラウザは開かない。ページを読む側にも書き換えは起きない。`scan` モジュール（`sieve_crowd/scan.py`）は scan ハンドラだけが import し — `run`・`plan`・`inspect`・`audit` は決して import しません。設定なしの読み 2 つは `docs/samples/people.scan.en.html` と `docs/samples/people.scan.ja.html` として、コマンドが書くそのままのバイトで同梱します。
+**入出力と終了コード。** 出力の既定は `INPUT` の最後の拡張子を `.scan.html` に置き換えたもの（`people.tar.csv` → `people.tar.scan.html`）で、アトミックかつ無条件に上書き — `--force` は存在しない。`-o PATH` は任意のパス、`-o -` は標準出力。出力先が解決後に入力ファイルまたは `-c` のファイルと同じになるとき、および入力が標準入力で `-o` がないときは拒否（終了コード 2、何も書かない）。オプションは plan/audit と同じ意味に従います: `--k` は仮の役割用の k（既定 5。`-c` ありでは plan と同じ規則で設定の k に優先）、`--max-rows`（既定 200,000）は audit と同じ意味 — 観測はすべての行を読み、表が大きいときはページがその旨を記録 — `--no-hidden-chars` は不可視文字の観測を省く（件数は keep/qi/sensitive の列にのみ付き、仮の `id` 列には付かない）、`--hint-pack`/`--no-builtin-hints` は 12 節どおり。`--delimiter`/`--in-format` は存在しません（標準入力は CSV、それ以外は拡張子で判定）。終了コード: 0 成功（所見ゼロの表も含む）· 1 I/O · 2 使い方/設定/入力。stderr の完了報告は 1 行（出力先と件数の要約、英日）。ブラウザは開かない。ページを読む側にも書き換えは起きない。`scan` モジュール（`sieve_crowd/scan.py`）は scan ハンドラだけが import し — `run`・`plan`・`inspect`・`audit` は決して import しません。設定なしの読み 2 つは `docs/samples/people.scan.en.html` と `docs/samples/people.scan.ja.html` として、コマンドが書くそのままのバイトで同梱します。
 
 ## 16. 文字コードと .xlsx の入力（v0.9.0）
 
@@ -265,6 +266,26 @@ JSON／XML に対して指定すると拒否されます。
 **安全な .xlsx リーダー（`sieve_crowd/xlsx_reader.py`、標準ライブラリのみ — Lens の読み取りの流儀・同じ符号名・import はしない）。** 拒否は閉じた符号の集合で、`InputRefused` が運びます（終了コード 1、何も書かない、エラー文は符号のみ — パート名・セルの値・パスは載せない）: `not_regular_file`、`file_too_large`、`too_many_entries`、`part_too_large`、`total_too_large`、`too_many_elements`、`doctype_not_allowed`、`unsupported_encoding`、`duplicate_part`、`encrypted`、`malformed_xml`、`main_part_missing`、`unsupported_namespace`、`unsupported_format`。上限（Lens と揃えた値・設計 4-7。Crowd には従前なし）: ファイル 64 MiB、zip のエントリ数 10,000、展開後の 1 パート 32 MiB、展開後の合計 128 MiB、XML の要素数 1 パートあたり 1,000,000 — 展開の大きさは**読みながら**数え（64 KiB の chunk）、全体を展開してから測ることはありません。DOCTYPE/ENTITY は拒否（`doctype_not_allowed`）なので、エンティティ展開はそもそも走りません。パートは暗号化フラグと大小文字を区別しない重複名を検査し、名前空間は **URI で判定**します（移行版の spreadsheetml URI を別の接頭辞で書いたファイルは読め、Strict OOXML は `unsupported_namespace` で拒否）。シートは 1 行ずつ逐次で読み（XMLPullParser）、大きなシートが 1 本の XML ツリーになることはありません。
 
 **値とシート。** 文字列は共有・インライン・リッチのすべてから来ます — run は連結し、ふりがな（`<rPh>`）が値になることはありません。数値はファイルに書かれたテキストのまま（浮動小数点への往復変換なし。`"0123"` は `"0123"` のまま）。真偽値は `TRUE`/`FALSE`、エラー値はそのリテラルのテキスト。数式セルは保存されたキャッシュ値を読み、キャッシュのないものは stderr に件数だけ出ます（`input workbook: N formula cells have no cached value` — 値は載せない）。日付の書式のセル（組込み id 14–17・22・27–36・50–58、引用符・エスケープ・角括弧の外に `y`/`d` — または `h`/`s` を含まない `m` — を含むカスタム書式）は ISO の `YYYY-MM-DD` に変換します（時刻が 0 以外なら `YYYY-MM-DD HH:MM:SS`）。ブックの `date1904` に従属。幻の 1900-02-29（serial 60）・範囲外の serial・日付セルの非数値は `unsupported_format` で停止。既定のシートはブック内の順で最初の表示シート。`--sheet NAME|INDEX`（xlsx のみ。別の形式では終了コード 2）は名前または 1 始まりの番号で指定でき、非表示のシートも読めます。存在しない指定は終了コード 2。ブックに複数のシートがあるとき、または使ったシートが非表示のときは stderr に 1 行出ます（`input workbook: 3 sheets, using sheet 2 (hidden)`）— 使われなかったシートの内容はどこにも現れません。非表示の行・列はデータとして読む（黙って落とさない）。結合セルは左上の値だけを持ち、右側・下側の空の領域は表に含めません。見出しより先に終わる行は空で埋め（設計 3.3）、見出しより広い行は csvio と同じ不一致エラーになります。空の見出し・重複した見出し・列数の不一致は、同じ内容の CSV と同じ結果になります（存在しないシートなどの使い方のエラーは終了コード 2）。zip の構成 — エントリの順序・圧縮・タイムスタンプ — は結果を変えません（T99）。`cli.py` はこの版に限り凍結を解除します（引数の追加と、読み取り呼び出しの `read_input` への差し替え）。新しい sha256 は `tests/test_pins_v090.py` に pin します。
+
+## 17. verify（v0.10.0、表をそれ単独で確かめる）
+
+`verify TABLE -c CONFIG [--k K] [--l L] [--findings-json FILE] [--lang en|ja] [--quiet]` は、それ単独で運ばれる表 — `run` が書いたファイルが、誰かに渡され、あるいは受け取られる — についての 1 つの問いに答えます: **設定された k と l を満たしているか。直接識別子や削除対象の列が残っていないか。** `audit` と同じく観測だけを行います: 一般化も探索も除外も元の表との比較もせず、書き込むのは任意の `--findings-json` だけ、セルの値は一切現れません — 載るのは列名と集計だけです。報告は stderr へ（plan・audit と同じ）、stdout は空のまま、`--quiet` で報告を省きます。
+
+**表の読み方。** すべての入力形式が使えます（`csv`、`json`、`xml`、`xlsx`）。同じ入力層を同じオプションで（`--delimiter --in-format --encoding --sheet --max-rows` はほかのサブコマンドとまったく同じ挙動）— `run` の出力はどの形式でも、同じ論理表を `.xlsx` ブックに書き戻したものも、同じ値で確かめられます。
+
+**設定の読み方。** 設定は、その表を作ったときのものです。列の規則は、`run` が表にすることに合わせて緩んでいます: 表の列はすべて設定にあること（なければ既存の文 `column(s) without a role: …`）、設定の `qi` と `sensitive` の列は表にあること（既存の文 `configuration names column(s) not in the table: …`、設定の並び順で列名を述べる）、一方で設定の `id`・`drop`・`keep` の列は表になくてよい。表に残った `id`/`drop` の列はエラーではなく、`identifier_columns_present` の観測です。表の列名の重複は既存のエラーのまま。`k` と `l` は設定の値で、`--k`/`--l` が上書きします（既存の `k must be an integer >= 2` / `l must be an integer >= 1` の規則のまま）。
+
+**観測。** 値はエンジンの `_norm`（NFC＋前後空白除去）で比較し、同値類は `measure`/`diagnose` の段階 0 と同じ作り方です: すべての行が参加し、QI の値は表の生の値（一般化の段階は適用しない）、空の QI 値は空文字列という値として振る舞い、`missing_value_policy` は適用しません。findings が運ぶのは: `records`、`classes`（準識別子の組による同値類）、`smallest_class`（空の表は `0`）、`unique_rows`（サイズ 1 の同値類に属する行 — audit が同じ名前で報告するのと同じ数）、`rows_below_k`（サイズが k より小さい同値類に属する行）、`classes_below_k`、そして機微列ごとに（列名の昇順で）: `min_distinct` — 同値類の中の異なる値の数の最小。ここで**空のセルは 1 つの値として数えます**（`measure` の多様性と同じ数え方 — 機微のセルがすべて空の同値類の異なる値は 1 個）と `classes_below_l`。`identifier_columns_present` は、表の列のうち設定の役割が `id` または `drop` の列名を昇順で並べます（列名のみ）。
+
+**判定。** 閉じた 2 つの状態語: `satisfied` — 最小の同値類が k に届き、すべての機微列がどの同値類でも l に届き、`identifier_columns_present` が空（`run` 自身が行う出力の再測定と同じ受け入れ条件）— と、それ以外の `not_satisfied`。理由の行は、閉じた集合 `k`、`l`、`identifier_columns_present` の中の、届かなかった項目の名前をこの順で述べ、詳細は上の整数が運びます。空の表（見出しだけの表）は k に届かないので `not_satisfied` です。
+
+**終了コード。** 0 `satisfied` · 1 `not_satisfied` · 2 使い方、設定、不正な入力、読めない入力、拒否。`verify` では 1 が判定なので、ほかのサブコマンドで 1（I/O・拒否）と 2 に分かれる誤りの類は、ここでは 2 に集まります — メッセージの形は既存のまま（`error: cannot read the input (…)`、`error: unsupported_encoding` など）。
+
+**findings**（`--findings-json FILE`）: findings オブジェクトそのもの（節で包まない）で、固定の鍵集合 `status`、`records`、`k`、`l`、`classes`、`smallest_class`、`unique_rows`、`rows_below_k`、`classes_below_k`、`sensitive`、`identifier_columns_present`、`version` — 鍵の昇順、2 スペースのインデント、ほかの findings と同じく原子的かつ無条件に書き換えます。集計、状態語、列名、版だけを運び、セルの値は一切含みません。
+
+**決定性。** 同じ表は、実行のたびに、どの環境でもバイト同一の stderr と findings を生みます: 日時はなく、浮動小数点もありません（すべての数は整数）、列名はソート済み、両言語とも言葉遣いは固定。入力の行の並びも列の並びも、1 バイトも変えません。
+
+**範囲の注記。** `verify` は元の表と比べず、`keep` の列を読まず、`--subject` を持ちません（行の背後の人の観測は audit のままです）。上の件数を超える新しい指標もありません（t-近接性・m-不変性・ノイズは範囲外）。モジュール（`sieve_crowd/verify.py`）は verify ハンドラだけが import し — `run`・`plan`・`inspect`・`audit`・`scan` は決して import しません。`id` 列に `action: pseudonymize` を持つ設定は、`verify` では `audit` と同じく終了コード 2 です（鍵は読まない。仮名化された列は、その表の k/l の述語の一部ではありません）。
 
 ## 付録　独自に決めたこと
 
