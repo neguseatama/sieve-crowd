@@ -45,7 +45,7 @@ OUT_FINDINGS = {
     "sensitive": [{"column": "diagnosis", "min_distinct": 2,
                    "classes_below_l": 0}],
     "identifier_columns_present": [],
-    "version": "0.10.0",
+    "version": "0.11.0",
     "status": "satisfied",
 }
 

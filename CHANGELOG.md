@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.11.0] - 2026-12-20
+
+- **Added:** the `link` subcommand observes how far an external table in hand (a name list, a customer file) reaches into a published table: on the columns given with `--on` (`COLUMN` or `PUBLIC=EXTERNAL`, repeatable), it counts the public rows matching 0 / exactly 1 / 2 or more external rows, the single-match share in integer permille, and, per matched column, the single-match rows counted again with that column dropped. An observation, not a judgment — where `verify` checks the table on its own, `link` observes the risk that comes from outside it (report on stdout; usage, configuration and unreadable-input errors exit 2).
+- **Added:** `link --findings-json` writes the observation as JSON with the keys `external_records`, `leave_one_out`, `matches`, `on`, `one_match_permille`, `public_records` and `version` — aggregates and column names only, never a cell value.
+- **Changed:** generalized values match through the existing generalization: an external value matches a published band when the generalizer that wrote the band labels the value into it (an age of 34 matches `20-39`), so no band label is ever re-parsed; `*` excludes nothing and the empty value matches only the empty value.
+
 ## [0.10.0] - 2026-12-16
 
 - **Added:** the `verify` subcommand checks an anonymized table on its own, before sending it and after receiving it: equivalence classes on the QI tuple, k, the diversity of each sensitive column and leftover identifier columns, answered in the new status words `satisfied` / `not_satisfied` (exit 0 / 1; usage, configuration, invalid-input and unreadable-input errors exit 2).

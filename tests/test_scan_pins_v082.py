@@ -42,13 +42,13 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PEOPLE = os.path.join(REPO, "examples", "people.csv")
 CONFIG = os.path.join(REPO, "examples", "config.json")
 
-# The four scan readings of examples/people.csv (re-measured at 0.10.0; the
+# The four scan readings of examples/people.csv (re-measured at 0.11.0; the
 # page carries "Sieve Crowd <version>") with
 # builtin jp-basic 1.7.0.  Re-measure on every version/pack/wording change.
-SCAN_SHA_EN = "09cb208463ccea3d74d75b9093d4e07dec5551463f8be7ba37579c70f8fd804b"
-SCAN_SHA_JA = "e21798bfe1ceba171229df32aaa088c70602792929cb9448b881c344d2c476dc"
-SCAN_CFG_SHA_EN = "1be5c7d08f11cf3bbf1c90fe9c98dbba3f6623f3cc1a1a5a90d79c16b8606ba0"
-SCAN_CFG_SHA_JA = "ae21acd93a8d73b2afa683e97af531c335705d89d062dac8c06143fd5440e6d7"
+SCAN_SHA_EN = "9acd89b98318f81b93369568ca195a738c1752539fa8f400ed65271b5d591d44"
+SCAN_SHA_JA = "b8d66d472aed415527c78d4a67836a5ec0529e846cc0716b79a2c22b3079b51e"
+SCAN_CFG_SHA_EN = "d97cb17028f9ecff87a19ec8b4c6ede0eeb93715f48b1841546e06b0dbb57e70"
+SCAN_CFG_SHA_JA = "2eee2d505b4569d7017c3370617884dbf2e6ac77f4aa3580c57498770286699d"
 
 
 def _scan_bytes(*argv):

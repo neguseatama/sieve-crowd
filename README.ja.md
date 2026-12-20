@@ -1,15 +1,14 @@
-# Sieve Crowd v0.10.0
+# Sieve Crowd v0.11.0
 
 [English](README.md) | 日本語
 
 **テーブルデータ匿名化・プライバシー保護エンジン**
 
-**v0.10.0 の新機能:** `sieve-crowd verify` が、匿名化した表をそれ単独で
-確かめられるようにします — 渡す前に、そして受け取った後に。表と、その表を
-作ったときと同じ設定を渡すと、状態語 `satisfied` か `not_satisfied`
-（終了コード 0 か 1）と整数で答えます: 同値類の数、k、機微列ごとの多様性、
-そして直接識別子や削除対象の列が残っていないか。探索はせず、セルの値は
-一切表示しません: `sieve-crowd verify output.csv -c config.json`。
+**v0.11.0 の新機能:** `sieve-crowd link` が、手元にある別の表（外部の名簿や
+顧客ファイル）と公開する表を `--on` で指定した列で突き合わせ、外部の表の
+どれか 1 行にだけ一致する行の数を観測します — 表の内側を確かめる既存の
+`verify` と補い合う、観測のみ（判定の語は付けない）のコマンドです。セルの値は
+一切表示しません: `sieve-crowd link published.csv --external roster.csv --on age_band=age --on area -c config.json`。
 
 [![PyPI Version](https://img.shields.io/pypi/v/sieve-crowd.svg)](https://pypi.org/project/sieve-crowd/)
 [![Python Version](https://img.shields.io/pypi/pyversions/sieve-crowd.svg)](https://pypi.org/project/sieve-crowd/)
@@ -314,6 +313,7 @@ python -m unittest discover -s tests -v
 
 | 版 | 主な内容 |
 | :--- | :--- |
+| 0.11.0 | `link` サブコマンド: 手元にある別の表を、`--on` で指定した列（複数可。名前が違えば `公開側=外部側`）で公開する表と突き合わせ — 公開側の行のうち外部の 0 行 / ちょうど 1 行 / 2 行以上に一致する行数、1 件一致の割合（整数の千分率）、一致に使った各列を 1 つ除いたときの 1 件一致の行数。一般化された値は既存の一般化の定義で一致（外部の年齢 34 は区間 `20-39` に一致。`*` は何も除外せず、空の値は空の値にだけ一致）。報告は標準出力、固定の鍵集合の `--findings-json` も任意、終了コード 0 / 誤りは 2 — 観測のみで、判定の語もセルの値も出しません。 |
 | 0.10.0 | `verify` サブコマンド: 匿名化した表を、渡す前・受け取った後に、それ単独で確かめられる — 準識別子の組による同値類、k、機微列ごとの多様性、残った `id`/`drop` の列を、整数と閉じた状態語 `satisfied` / `not_satisfied` で（終了コード 0 / 1。使い方・設定・不正な入力・読めない入力の誤りは 2）、固定の鍵集合の `--findings-json` も任意で（鍵の昇順、2 スペースのインデント）。列の規則は `run` の出力に合わせて緩み、表にあることが求められるのは `qi` と `sensitive` の列だけ。空のセルは 1 つの値として数える — `run` の再測定と同じ数え方。README の「Excel 対象外」の古い記述を直し、`pip install sieve-crowd` を先に。 |
 | 0.9.0 | CP932 の CSV と Excel の `.xlsx` ブックを直接読める。文字コードは決定的に自動判定（BOM 付き UTF-8 → 厳密な UTF-8 → 厳密な CP932。どれでもなければ `unsupported_encoding` で停止 — 置換文字や黙って進む文字化けはなし）。`--encoding` で明示指定でき、非 UTF-8 を採用したときだけ stderr に 1 行の通知（結果ファイル・レシート・scan の HTML・各 pin には入らない）。`.xlsx` は標準ライブラリだけの安全な読み取り（Lens と同じ流儀：閉じた拒否符号、ファイル/エントリ/パート/合計/要素の上限、DOCTYPE・ENTITY の拒否、Strict 名前空間は URI で判定して拒否、シートは逐次読み）。共有/インライン/リッチの文字列（ふりがな `<rPh>` は値に入れない）、数値はファイルのテキストのまま、数式はキャッシュ値、日付は ISO 変換（1900/1904 系）、既定は最初の表示シートで `--sheet` は名前・番号の両方、非表示の行・列もデータとして読む。全サブコマンドが両形式を受け付け、UTF-8 の入力に対する出力は v0.8.2 とバイト一致。 |
 | 0.8.2 | jp-basic 1.7.0: 列名だけの 2 つのルールを追加 — `jp-sex`（性別列は `qi` と階層なしの `category` を提案）と `jp-diagnosis`（病名列は `sensitive`）。列名のみの根拠では `role_mismatch` は出ません。`examples/people.csv` の `sex`/`diagnosis` が「未割当（仮に keep）」でなくなり、scan の最初の画面が実際の表に近い読み物になります。設定なしの読み 2 つを `docs/samples/` に同梱。 |
