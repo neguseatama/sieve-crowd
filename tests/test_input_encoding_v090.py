@@ -41,32 +41,32 @@ CONFIG = os.path.join(REPO, "examples", "config.json")
 # the run output equals the RUN_TABLE_SHA pin).  plan / audit stderr and the
 # scan HTML carry the "Sieve Crowd <version>" line, so those four pins were
 # re-measured at 0.9.0 on the UTF-8 family (the T79 note: re-pin on every
-# version bump).  At 0.10.0 the same four pins moved again (the version line
-# only; the diff against the 0.9.0 bytes is that line) plus the BOM scan pin
-# and the JP twins.  The BOM scan pin is its own because the page carries the
-# input SHA-256.
+# version bump).  At 0.10.0 and 0.11.0 the same pins moved again (the
+# version line only; the diff against the 0.9.0 bytes is that line) plus the
+# BOM scan pin and the JP twins.  The BOM scan pin is its own because the
+# page carries the input SHA-256.
 GOLDEN_INSPECT_PEOPLE = ("acea6c5a20350210f5d04d94edd94e3ae316d477"
                          "e11a88bd18a46c9e0e53404b")     # = v0.8.2 value
 GOLDEN_RUN_PEOPLE = ("b58249febc35c4feb6f6bfe1632aab92ca802c611759d31138"
                      "d8ae040061500e")           # = the RUN_TABLE_SHA pin
-GOLDEN_PLAN_PEOPLE = ("0581fce00f185d08fd9d9eb4b4498af3c7fc3e7272e3db99af69f"
-                      "a9de3e4dc0b")
-GOLDEN_AUDIT_PEOPLE = ("6eaaf66de5ed3147e3e8d15f46abe3725b39586d6b4dd705d7a"
-                       "6e26a945c5295")
-GOLDEN_SCAN_PEOPLE_EN = ("09cb208463ccea3d74d75b9093d4e07dec5551463f8be7ba3"
-                         "7579c70f8fd804b")  # = SCAN_SHA_EN at 0.10.0
-GOLDEN_SCAN_PEOPLE_BOM = ("8474360dc7565064095b868a29732a5680e3722d6531e1546"
-                          "ccda957d12befb9")
+GOLDEN_PLAN_PEOPLE = ("7c51ca6b781f048e843c98c3dd56d5b56892719bca1ab02769ec9"
+                      "c9e0ebcf892")
+GOLDEN_AUDIT_PEOPLE = ("d016fda6769e059e45bcbd6cb704dafd4049a0c4478552206a90"
+                       "f7ac5a409994")
+GOLDEN_SCAN_PEOPLE_EN = ("9acd89b98318f81b93369568ca195a738c1752539fa8f400ed6"
+                         "5271b5d591d44")  # = SCAN_SHA_EN at 0.11.0
+GOLDEN_SCAN_PEOPLE_BOM = ("6cf4ce5482470dd0996a09bf43a316bda0476ce7f9981c1f4"
+                          "e30fbdd2cb040d9")
 # the non-ASCII UTF-8 twin (名前/住所/年齢 with ①㈱髙); its CP932 twin must
 # produce the same table (T83), so its outputs are pinned here too
 GOLDEN_INSPECT_JP = ("cce5efebeeb10765f5f879413ccff357e948f22cef5640dcba1a"
                      "1a3d37aa93c0")
 GOLDEN_RUN_JP = ("3c503d87eb50033c7514a33101a99a554667619a370989ace0d1ff42"
                  "14a2e5dc")
-GOLDEN_PLAN_JP = ("e85334243398bd052d2383dc27be5a2c6f2fc01b46bcdf0f0ff0ae"
-                  "41354331a3")
-GOLDEN_AUDIT_JP = ("384a6f608587235450f2be31652a84c524820b40f582019c2cb8ee"
-                   "00a02ee880")
+GOLDEN_PLAN_JP = ("ba2ace0b98bc40f8ff0abded76fa2429269cb79a0ad2f981a98b0d32"
+                  "47dc53e1")
+GOLDEN_AUDIT_JP = ("9fcba74ce51fbdde8bbb4e683086cd9aedea86286fd364f99341795"
+                   "d1f3873a8")
 
 NOTICE_CP932_AUTO = "input encoding: cp932 (auto)"
 NOTICE_CP932_SPEC = "input encoding: cp932 (specified)"

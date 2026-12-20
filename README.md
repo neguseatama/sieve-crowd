@@ -1,16 +1,14 @@
-# Sieve Crowd v0.10.0
+# Sieve Crowd v0.11.0
 
 English | [日本語](README.ja.md)
 
 **Table data anonymization and privacy protection engine**
 
-**New in v0.10.0:** `sieve-crowd verify` checks an anonymized table on its
-own — before sending it and after receiving it. Point it at the table and
-at the same configuration the table was produced with; it answers with the
-status word `satisfied` or `not_satisfied` (exit code 0 or 1) and counts:
-equivalence classes, k, the diversity of each sensitive column, and whether
-a direct identifier or dropped column survived. Nothing is searched, no
-cell value is ever shown: `sieve-crowd verify output.csv -c config.json`.
+**New in v0.11.0:** `sieve-crowd link` observes how many rows of a published
+table match exactly one row of an external table in hand (a name list, a
+customer file) on the columns named with `--on` — an observation, not a
+judgment, complementing `verify`, which checks the table on its own; no cell
+value is ever shown: `sieve-crowd link published.csv --external roster.csv --on age_band=age --on area -c config.json`.
 
 [![PyPI Version](https://img.shields.io/pypi/v/sieve-crowd.svg)](https://pypi.org/project/sieve-crowd/)
 [![Python Version](https://img.shields.io/pypi/pyversions/sieve-crowd.svg)](https://pypi.org/project/sieve-crowd/)
@@ -316,6 +314,7 @@ One line per release. The feature sections above always describe the current ver
 
 | Version | Highlights |
 | :--- | :--- |
+| 0.11.0 | The `link` subcommand: an external table in hand is matched against a published table on the columns given with `--on` (several; `PUBLIC=EXTERNAL` when the names differ) — the public rows matching 0 / exactly 1 / 2 or more external rows, the single-match share as an integer permille, and, per matched column, the single-match rows counted again without it. Generalized values match through the existing generalization: an external value matches a published band when the generalizer that wrote the band labels the value into it (an age of 34 matches `20-39`; `*` excludes nothing, the empty value matches only the empty value). Report on stdout, an optional `--findings-json` of a fixed key set, exit 0 / errors exit 2 — an observation, no judgment word, no cell value. |
 | 0.10.0 | The `verify` subcommand: an anonymized table can be checked on its own, before sending and after receiving — equivalence classes on the QI tuple, k, the diversity of each sensitive column and leftover `id`/`drop` columns, in integers and the closed status words `satisfied` / `not_satisfied` (exit 0 / 1; usage, configuration, invalid-input and unreadable-input errors exit 2), with an optional `--findings-json` of a fixed key set (keys in ascending order, 2-space indent). The column rule is relaxed for a table that `run` wrote: only the `qi` and `sensitive` columns must be present. An empty sensitive cell counts as one distinct value — the same counting `run`'s re-measurement uses. The README fixes the stale "Excel out of scope" notes and puts `pip install sieve-crowd` first. |
 | 0.9.0 | CP932 CSVs and Excel `.xlsx` workbooks read natively. The character code is detected automatically and deterministically (UTF-8 BOM → strict UTF-8 → strict CP932; anything else refuses with `unsupported_encoding` — no replacement characters, no silent mojibake), `--encoding` pins it, and a non-UTF-8 adoption prints one stderr notice that never reaches any output or pin. `.xlsx` reads through a stdlib-only safe reader in the Sieve Lens style (closed refusal codes, file/entry/part/total/element limits, DOCTYPE/ENTITY refusal, Strict-namespace refusal by URI, streamed sheets): shared/inline/rich strings without furigana, raw number text, cached formula values, ISO-converted dates (1900/1904), first-visible-sheet default with `--sheet` by name or index, hidden rows/columns read as data. All subcommands take both formats; UTF-8 results are byte-identical to v0.8.2. |
 | 0.8.2 | jp-basic 1.7.0: two name-only column rules join — `jp-sex` (sex/gender columns suggest `qi` with a hierarchy-free `category`) and `jp-diagnosis` (diagnosis/disease columns suggest `sensitive`); name-only evidence never fires `role_mismatch`. On `examples/people.csv` the `sex`/`diagnosis` columns stop being `unassigned (provisionally keep)` — the scan's first screen now reads like the actual table. The two no-config readings ship as `docs/samples/`. |

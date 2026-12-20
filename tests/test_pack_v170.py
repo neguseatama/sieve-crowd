@@ -72,8 +72,8 @@ HIDDEN_CHARS_PY_SHA = "47bd0aa3a83b0b33a39ef8a3d353efd4251f713eefcbfcb834f25317a
 HINTPACK_PY_SHA = "8aa8282680f32ccf7c67a5ada9692c82ecd291374db233a7fcab3f19f607267e"
 # v0.9.0: cli.py is unfrozen for the input layer (the one deliberate pin
 # change, reported); v0.10.0: unfrozen again for verify (the same pattern,
-# the pin moves to the new sha256).
-CLI_PY_SHA = "7e8a8af71608d774e44459c9329f051af4fd18df79f31554d544c2ed59f2863e"
+# the pin moves to the new sha256); v0.11.0: unfrozen again for link.
+CLI_PY_SHA = "cb1c4d934783adb12292051759dc5d643289a0adf3db43a6db26499b042fffef"
 
 
 def call(*argv):
@@ -283,9 +283,9 @@ class T81Pins(unittest.TestCase):
         packs = load_packs([], include_builtin=True)
         self.assertEqual(packs[0].version, "1.7.0")
 
-    def test_application_version_is_0_9_0(self):
-        # the version pin moves with the release (v0.10.0: verify)
-        self.assertEqual(sieve_crowd.__version__, "0.10.0")
+    def test_application_version_is_0_11_0(self):
+        # the version pin moves with the release (v0.11.0: link)
+        self.assertEqual(sieve_crowd.__version__, "0.11.0")
 
     def test_chartable_file_is_pinned(self):
         with open(os.path.join(REPO, "sieve_crowd", "chartable_v1.json"), "rb") as fh:

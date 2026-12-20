@@ -1,4 +1,4 @@
-"""Command line: inspect / keygen / run / plan / audit / scan / verify.  Cell
+"""Command line: inspect / keygen / run / plan / audit / scan / verify / link.  Cell
 values never appear in messages or logs."""
 from __future__ import annotations
 
@@ -213,6 +213,26 @@ def _parser() -> argparse.ArgumentParser:
     vf.add_argument("--lang", choices=["en", "ja"], default="en")
     vf.add_argument("--max-rows", type=int, default=200_000)
     vf.add_argument("--quiet", action="store_true")
+
+    lk = sub.add_parser("link", help="observe how many rows of a published table match "
+                                     "exactly one row of an external table in hand, on "
+                                     "shared quasi-identifier columns (integers only; "
+                                     "no judgment)")
+    lk.add_argument("--table", required=True, metavar="FILE",
+                    help="the published table (csv, json, xml or xlsx)")
+    lk.add_argument("--external", required=True, metavar="FILE",
+                    help="the other table in hand (csv, json, xml or xlsx)")
+    lk.add_argument("--on", metavar="COLUMN|PUBLIC=EXTERNAL", action="append",
+                    required=True,
+                    help="the columns to match on; may be given more than once")
+    lk.add_argument("-c", "--config", required=True,
+                    help="the configuration the published table was produced with; "
+                         "the qi generalization of the matched columns is shared")
+    lk.add_argument("--findings-json", metavar="FILE",
+                    help="write the observation (aggregates and column names only, "
+                         "never a cell value) as JSON")
+    lk.add_argument("--lang", choices=["en", "ja"], default="en")
+    lk.add_argument("--max-rows", type=int, default=200_000)
     return p
 
 
@@ -250,7 +270,7 @@ def _input_options(a: argparse.Namespace, fmt: str):
     return encoding, sheet
 
 
-def _pre_refuse(a: argparse.Namespace, fmt: str) -> None:
+def _refuse_non_regular(path: str, fmt: str) -> None:
     """Refuse a non-regular xlsx input before opening it (v0.9.0).
 
     os.stat never opens the path, so a FIFO or device is refused without
@@ -258,20 +278,30 @@ def _pre_refuse(a: argparse.Namespace, fmt: str) -> None:
     behaviour (a fifo csv can be streamed into).  OSError propagates to
     the caller's handler; InputRefused exits 1 with the code only.
     """
-    if fmt != "xlsx" or a.input == "-":
+    if fmt != "xlsx" or path == "-":
         return
-    st = os.stat(a.input)
+    st = os.stat(path)
     if not stat.S_ISREG(st.st_mode):
         raise InputRefused("not_regular_file")
 
 
+def _pre_refuse(a: argparse.Namespace, fmt: str) -> None:
+    """The single-input form of the guard above (every pre-link command)."""
+    _refuse_non_regular(a.input, fmt)
+
+
 def _read_table(a: argparse.Namespace, data: bytes, fmt: str,
-                delim: Optional[str]):
-    """Read through the input layer and print its stderr notices (v0.9.0)."""
+                delim: Optional[str], path: Optional[str] = None):
+    """Read through the input layer and print its stderr notices (v0.9.0).
+
+    ``path`` names the table when it is not ``a.input`` (link reads two
+    tables); the notices carry no path, so both sides share the guard.
+    """
     encoding, sheet = _input_options(a, fmt)
+    src = a.input if path is None else path
     header, rows, notices = read_input(
         data, fmt, delimiter=delim, encoding=encoding, sheet=sheet,
-        path=None if a.input == "-" else a.input)
+        path=None if src == "-" else src)
     for line in notices:
         print(line, file=sys.stderr)
     return header, rows
@@ -677,6 +707,66 @@ def _cmd_verify(a: argparse.Namespace) -> int:
     return EXIT_OK if findings["status"] == "satisfied" else EXIT_NOT_SATISFIED
 
 
+def _cmd_link(a: argparse.Namespace) -> int:
+    """Observe the reach of an external table into a published one (v0.11.0).
+
+    Observation only, like audit and verify: integers and column names, no
+    judgment word, no cell value ever printed.  The report goes to stdout -
+    the observation is the product here - and stderr carries only the
+    one-line error.  Exit codes: 0 observed - 2 usage, configuration,
+    invalid input, unreadable input (link has no verdict, so 1 is unused).
+    """
+    try:
+        table_fmt = _resolve_format(a.table, None, dash_default="csv")
+        ext_fmt = _resolve_format(a.external, None, dash_default="csv")
+        _refuse_non_regular(a.table, table_fmt)
+        _refuse_non_regular(a.external, ext_fmt)
+    except InputRefused as exc:
+        print(f"error: {exc}", file=sys.stderr); return EXIT_CONFIG
+    except InputError as exc:
+        print(f"error: {exc}", file=sys.stderr); return EXIT_CONFIG
+    try:
+        cfg = _load_config(a)
+    except ConfigError as exc:
+        print(f"error: {exc}", file=sys.stderr); return EXIT_CONFIG
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        print("error: the configuration is not valid JSON", file=sys.stderr); return EXIT_CONFIG
+    except OSError as exc:
+        print(f"error: cannot read the configuration or key ({exc.strerror})", file=sys.stderr); return EXIT_CONFIG
+    try:
+        table_data = _read(a.table)
+    except OSError as exc:
+        print(f"error: cannot read the input ({exc.strerror})", file=sys.stderr); return EXIT_CONFIG
+    try:
+        ext_data = _read(a.external)
+    except OSError as exc:
+        print(f"error: cannot read the external table ({exc.strerror})", file=sys.stderr); return EXIT_CONFIG
+    try:
+        header, rows = _read_table(a, table_data, table_fmt, None, path=a.table)
+        ext_header, ext_rows = _read_table(a, ext_data, ext_fmt, None,
+                                           path=a.external)
+    except InputRefused as exc:
+        print(f"error: {exc}", file=sys.stderr); return EXIT_CONFIG
+    except InputError as exc:
+        print(f"error: {exc}", file=sys.stderr); return EXIT_CONFIG
+    # v0.11.0: link is imported here only - run/plan/inspect/audit/scan/
+    # verify never pull it in.
+    from .link import link_table, report_text
+    try:
+        findings = link_table(header, rows, ext_header, ext_rows, cfg, a.on)
+    except ConfigError as exc:
+        print(f"error: {exc}", file=sys.stderr); return EXIT_CONFIG
+    if a.findings_json:
+        try:
+            _atomic_write(a.findings_json,
+                          (json.dumps(findings, ensure_ascii=False, indent=2,
+                                      sort_keys=True) + "\n").encode("utf-8"))
+        except OSError as exc:
+            print(f"error: cannot write ({exc.strerror})", file=sys.stderr); return EXIT_CONFIG
+    print(report_text(findings, a.lang, max_rows=a.max_rows))
+    return EXIT_OK
+
+
 def _cmd_scan(a: argparse.Namespace) -> int:
     """One static HTML page: how the table looks right now (v0.8.0).
 
@@ -826,4 +916,4 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     a = _parser().parse_args(argv)
     return {"inspect": _cmd_inspect, "keygen": _cmd_keygen, "run": _cmd_run,
             "plan": _cmd_plan, "audit": _cmd_audit, "scan": _cmd_scan,
-            "verify": _cmd_verify}[a.cmd](a)
+            "verify": _cmd_verify, "link": _cmd_link}[a.cmd](a)

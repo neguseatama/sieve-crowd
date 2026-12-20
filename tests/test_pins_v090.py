@@ -39,11 +39,12 @@ FROZEN_SHAS = {
                                      "932d73318e54912569608242e605",
 }
 
-# cli.py is unfrozen for v0.10.0 (the same pattern as v0.9.0: verify joins
-# the parser and the dispatch, and the pin moves to the new sha256; the
-# v0.9.0 value is kept for the record).
+# cli.py is unfrozen for v0.11.0 (the same pattern as v0.9.0/v0.10.0: link
+# joins the parser and the dispatch, and the pin moves to the new sha256;
+# the v0.9.0 and v0.10.0 values are kept for the record).
 CLI_PY_SHA_V090 = "a4887a7100fe642a1f2b6119be0456297e6297992a5a00813c578a5f95b8fa29"
-CLI_PY_SHA = "7e8a8af71608d774e44459c9329f051af4fd18df79f31554d544c2ed59f2863e"          # <- replaced by the new sha at feat
+CLI_PY_SHA_V0100 = "7e8a8af71608d774e44459c9329f051af4fd18df79f31554d544c2ed59f2863e"
+CLI_PY_SHA = "cb1c4d934783adb12292051759dc5d643289a0adf3db43a6db26499b042fffef"          # <- replaced by the new sha at feat
 
 # the pack pins (design 2-3: unchanged)
 RUN_TABLE_SHA = "b58249febc35c4feb6f6bfe1632aab92ca802c611759d31138d8ae04" \
@@ -211,7 +212,7 @@ class T103ImportStructure(unittest.TestCase):
 
 
 class T104Version(unittest.TestCase):
-    VERSION = "0.10.0"   # the pin moves with the release (v0.10.0: verify)
+    VERSION = "0.11.0"   # the pin moves with the release (v0.11.0: link)
 
     def test_package_and_pyproject_versions_agree_at_0_9_0(self):
         import sieve_crowd
@@ -226,9 +227,9 @@ class T104Version(unittest.TestCase):
         self.assertTrue(os.path.exists(path))
         with open(path, encoding="utf-8") as fh:
             text = fh.read()
-        # v0.10.0: the head section moves with the release
-        self.assertIn("[0.10.0]", text)
-        self.assertLess(text.index("[0.10.0]"), 200)
+        # v0.11.0: the head section moves with the release
+        self.assertIn("[0.11.0]", text)
+        self.assertLess(text.index("[0.11.0]"), 200)
 
     def test_readme_titles_carry_the_version(self):
         for name in ("README.md", "README.ja.md"):

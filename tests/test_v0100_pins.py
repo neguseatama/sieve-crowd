@@ -1,4 +1,5 @@
-"""v0.10.0 pins: the existing outputs stay byte-identical to 0.9.0.
+"""Version-carrying pins (added at v0.10.0): the existing outputs stay
+byte-identical to 0.9.0.
 
 The contract keeps `run` / `plan` / `audit` / `scan` / `inspect` byte-identical
 to 0.9.0, with the version notation excepted.  The run output and the
@@ -8,12 +9,15 @@ stderr and the scan HTML carry "Sieve Crowd <version>", so the guard here
 normalizes that line back to 0.9.0 and compares against the 0.9.0 goldens,
 measured on the untouched v0.9.0 tree (test_input_encoding_v090.py carried
 them at 0.9.0; the values below are those same measurements).  The only
-permitted difference is the version line itself.
+permitted difference is the version line itself; the guard maps the version
+of the current tree (0.11.0 as of this edit), so the file rides along with
+every release without re-measuring.
 """
 import contextlib
 import hashlib
 import io
 import os
+import re
 import tempfile
 import unittest
 
@@ -40,7 +44,7 @@ def call(*argv):
 
 def normalize(data):
     """The version notation is the one permitted difference."""
-    return data.replace(b"Sieve Crowd 0.10.0", b"Sieve Crowd 0.9.0")
+    return re.sub(rb"Sieve Crowd \d+\.\d+\.\d+", b"Sieve Crowd 0.9.0", data)
 
 
 class ByteIdentityAsideFromTheVersion(unittest.TestCase):
